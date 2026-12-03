@@ -145,6 +145,49 @@ test("playwright-cli clicks, fills and types in a real visitor's tab, each exact
   await close();
 });
 
+test("the bridge's bootstrap queries, measures and screenshots a real tab, and its emits reach the relay", async () => {
+  const box = sandbox(hub);
+  const { out, ws, target, close } = await visit(box);
+  const client = await cdp(ws);
+  const attached = await client.send('Target.attachToTarget', {
+    targetId: target.id,
+    flatten: true,
+  });
+  const s = attached.result.sessionId;
+  const doc = await client.send('DOM.getDocument', {}, s);
+  assert.equal(doc.result.root.nodeName, '#document');
+  const buy = await client.send(
+    'DOM.querySelector',
+    { nodeId: doc.result.root.nodeId, selector: '#buy' },
+    s
+  );
+  assert.ok(buy.result.nodeId > 0);
+  const model = await client.send('DOM.getBoxModel', { nodeId: buy.result.nodeId }, s);
+  assert.equal(model.result.model.content.length, 8);
+  assert.ok(model.result.model.width > 0);
+  const shot = await client.send('Page.captureScreenshot', {}, s);
+  const png = Buffer.from(shot.result.data, 'base64');
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.ok(png.length > 100);
+  const missing = await client.send('Animation.enable', {}, s);
+  assert.deepEqual(missing.error, {
+    code: -32601,
+    message: "Cherry: unsupported CDP method 'Animation.enable'",
+  });
+  await client.send(
+    'Runtime.evaluate',
+    { expression: 'window.slicc.emit("bought", { n: 1 }), window.__slicc === window.slicc' },
+    s
+  );
+  const logs = await eventually(async () => {
+    const res = await box.run(['--logs', out.url]);
+    return /emit\s+-\s+.* name=bought detail=\{"n":1\}$/m.test(res.stdout) && res;
+  }, 30_000);
+  assert.equal(logs.code, 0, logs.stderr);
+  client.close();
+  await close();
+});
+
 test('a handle is the object, not its expression: calling a function on it runs the expression once', async () => {
   const box = sandbox(hub);
   const { ws, target, page, close } = await visit(box);

@@ -52,6 +52,8 @@ export const TARGETS = [
 export const SCOPE = '@ai-ecoverse';
 export const NAME = `${SCOPE}/slicc-serve`;
 
+export const BRIDGE = `${SCOPE}/slicc-serve-bridge`;
+
 export const KERNEL = '>=1.153.0';
 
 export function mainManifest(version, platforms) {
@@ -74,6 +76,23 @@ export function mainManifest(version, platforms) {
       },
     },
     optionalDependencies: Object.fromEntries(platforms.map((name) => [name, version])),
+  };
+}
+
+export function bridgeManifest(version) {
+  return {
+    name: BRIDGE,
+    version,
+    description:
+      "The preview bridge: the bootstrap the SLICC serve hub injects into a bridged preview, which makes the visitor's tab a CDP target",
+    license: 'Apache-2.0',
+    repository: { type: 'git', url: 'git+https://github.com/ai-ecoverse/slicc-serve.git' },
+    homepage: 'https://github.com/ai-ecoverse/slicc-serve#the-bridge---bridge',
+    exports: {
+      './preview-bridge.js': './preview-bridge.js',
+      './package.json': './package.json',
+    },
+    files: ['preview-bridge.js'],
   };
 }
 

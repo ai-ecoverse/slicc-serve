@@ -1,7 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
-import { createRequire } from 'node:module';
+import { buildBridge } from '../../scripts/build-bridge.mjs';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const PREVIEW_HOST = /^([0-9a-f]{20}-[0-9a-f]{32})\.localhost(?::\d+)?$/;
@@ -24,9 +23,7 @@ const PROXY_PREFIX = /^(cf-|x-forwarded-|x-sliccy-)/;
 let bridgeJs;
 
 function bootstrap() {
-  bridgeJs ??= readFileSync(
-    createRequire(import.meta.url).resolve('@ai-ecoverse/cherry/preview-bridge.js')
-  );
+  bridgeJs ??= buildBridge();
   return bridgeJs;
 }
 
@@ -786,8 +783,9 @@ export async function fakeHub({ headMs = 30_000 } = {}) {
     }
     const { host, preview } = found;
     if (preview.bridge && url.pathname === '/__slicc/preview-bridge.js') {
+      const js = await bootstrap();
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
-      return res.end(bootstrap());
+      return res.end(js);
     }
     if (preview.bridge && url.pathname === '/__slicc/emit' && req.method === 'POST') {
       const body = await readBody(req);
