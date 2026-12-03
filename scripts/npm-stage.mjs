@@ -3,7 +3,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync }
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { assetName, mainManifest, NAME, TARGETS } from './targets.mjs';
+import { buildBridge } from './build-bridge.mjs';
+import { assetName, BRIDGE, bridgeManifest, mainManifest, NAME, TARGETS } from './targets.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const common = {
@@ -80,8 +81,21 @@ function stageMain(platforms) {
   write(dir, 'package.json', mainManifest(version, platforms));
 }
 
+async function stageBridge() {
+  const dir = join(values.out, 'slicc-serve-bridge');
+  write(dir, 'preview-bridge.js', await buildBridge());
+  copyFileSync(join(root, 'LICENSE'), join(dir, 'LICENSE'));
+  write(
+    dir,
+    'README.md',
+    `# ${BRIDGE}\n\nThe bootstrap the serve hub injects into a bridged preview on \`sliccy.now\` as \`/__slicc/preview-bridge.js\`: \`${BRIDGE}/preview-bridge.js\`, one self-contained script. See [The bridge](https://github.com/ai-ecoverse/slicc-serve#the-bridge---bridge).\n`
+  );
+  write(dir, 'package.json', bridgeManifest(version));
+}
+
 rmSync(values.out, { recursive: true, force: true });
 stageMain(selected.map(stagePlatform));
+await stageBridge();
 process.stdout.write(
-  `staged ${NAME}@${version} and ${selected.length} platform packages in ${values.out}\n`
+  `staged ${NAME}@${version}, ${BRIDGE}@${version} and ${selected.length} platform packages in ${values.out}\n`
 );

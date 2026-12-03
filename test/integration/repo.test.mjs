@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -11,7 +11,7 @@ test('AGENTS.md stays within 1000 characters and there is no CLAUDE.md', () => {
   assert.ok(!existsSync(join(root, 'CLAUDE.md')));
 });
 
-test('npm-stage builds the main package with slicc.commands and the platform packages', () => {
+test('npm-stage builds the main package with slicc.commands, the platform packages and the bridge', () => {
   const from = scratch();
   const out = scratch();
   const targets = spawnSync(
@@ -45,6 +45,29 @@ test('npm-stage builds the main package with slicc.commands and the platform pac
   assert.deepEqual(win.files, ['bin/scserve.exe']);
   assert.deepEqual(win.os, ['win32']);
   assert.ok(existsSync(join(out, 'slicc-serve', 'bin', 'serve.wasm')));
+  const bridge = JSON.parse(readFileSync(join(out, 'slicc-serve-bridge', 'package.json'), 'utf8'));
+  assert.equal(bridge.name, '@ai-ecoverse/slicc-serve-bridge');
+  assert.equal(bridge.version, '1.2.3');
+  assert.deepEqual(bridge.exports, {
+    './preview-bridge.js': './preview-bridge.js',
+    './package.json': './package.json',
+  });
+  assert.deepEqual(bridge.files, ['preview-bridge.js']);
+  assert.equal(bridge.optionalDependencies, undefined);
+  const js = readFileSync(join(out, 'slicc-serve-bridge', 'preview-bridge.js'), 'utf8');
+  assert.match(js, /^\(\(\)=>\{/);
+  assert.ok(js.includes('script[data-slicc-token][data-slicc-ws]'));
+  assert.ok(js.includes('/__slicc/emit'));
+  assert.ok(existsSync(join(out, 'slicc-serve-bridge', 'LICENSE')));
+  assert.match(
+    readFileSync(join(out, 'slicc-serve-bridge', 'README.md'), 'utf8'),
+    /^# @ai-ecoverse\/slicc-serve-bridge\n/
+  );
+  const staged = readdirSync(out).map(
+    (dir) => JSON.parse(readFileSync(join(out, dir, 'package.json'), 'utf8')).name
+  );
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  assert.deepEqual(staged.sort(), [...pkg.fledgling.include].sort());
 });
 
 test('the release config and the workflow stay on the shared pipeline', () => {
