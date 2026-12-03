@@ -19,6 +19,7 @@
     "publish": true,
     "include": [
       "@ai-ecoverse/slicc-serve",
+      "@ai-ecoverse/slicc-serve-bridge",
       "@ai-ecoverse/slicc-serve-darwin-arm64",
       "@ai-ecoverse/slicc-serve-darwin-x64",
       "@ai-ecoverse/slicc-serve-linux-arm64",
@@ -30,7 +31,7 @@
   "scripts": {
     "prepare": "lefthook install",
     "lint": "slicc-lint && shellcheck -s sh install.sh && dash -n install.sh && shellcheck scripts/*.sh && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo clippy -p serve-core -p serve --target wasm32-wasip1-threads -- -D warnings",
-    "typecheck": "node --check npm/scserve.js && node --check scripts/targets.mjs && node --check scripts/npm-stage.mjs && node --check scripts/npm-publish.mjs && node --check scripts/release-collect.mjs && node --check scripts/build-wasm.mjs",
+    "typecheck": "node --check npm/scserve.js && node --check scripts/targets.mjs && node --check scripts/npm-stage.mjs && node --check scripts/npm-publish.mjs && node --check scripts/release-collect.mjs && node --check scripts/build-wasm.mjs && node --check scripts/build-bridge.mjs && node --check bridge/main.js && node --check bridge/bridge.js && node --check bridge/cdp.js",
     "format": "biome check --write . && cargo fmt --all",
     "build": "cargo build --release -p serve",
     "build:wasm": "node scripts/build-wasm.mjs",
@@ -43,13 +44,15 @@
     "release": "semantic-release"
   },
   "devDependencies": {
-    "@ai-ecoverse/cherry": "6.260.21",
-    "@ai-ecoverse/slicc-cdp": "2.10.1",
+    "@ai-ecoverse/slicc-cdp": "2.11.0",
     "@ai-ecoverse/slicc-kernel": "1.191.4",
-    "@ai-ecoverse/slicc-shared-web": "3.4.1",
+    "@ai-ecoverse/slicc-shared-web": "3.5.3",
     "@ai-ecoverse/wasm-bash": "5.3.0-23",
     "@ai-ecoverse/wasm-coreutils": "9.12.0-15",
     "@biomejs/biome": "2.6.9",
+    "esbuild": "0.28.2",
+    "html2canvas-pro": "2.6.5",
+    "jsdom": "31.0.1",
     "lefthook": "2.2.4",
     "semantic-release": "26.0.1",
     "slicc-kernel-without-embedder": "npm:@ai-ecoverse/slicc-kernel@1.152.2"
