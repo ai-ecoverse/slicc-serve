@@ -238,6 +238,55 @@ test('a saved host the hub does not know (404 HOST_NOT_FOUND) is recreated once'
   assert.notEqual(box.host().hostId, saved.hostId);
 });
 
+test('a 404 without a host code on a saved host keeps the host and exits 1', async () => {
+  const box = sandbox(hub);
+  const saved = await box.saveHost(hub);
+  const before = hub.hits('POST', CREATE);
+  hub.inject({ method: 'POST', path: preview, status: 404, body: 'Not Found' });
+  const res = await publish(box);
+  assert.equal(res.code, 1);
+  assert.equal(res.stderr, 'scserve: publishing: the serve hub answered 404: Not Found\n');
+  assert.equal(hub.hits('POST', CREATE), before);
+  assert.deepEqual(box.host(), saved);
+});
+
+test('a generic 410 NOT_FOUND on the socket of a saved host keeps the host', async () => {
+  const box = sandbox(hub);
+  const saved = await box.saveHost(hub);
+  hub.inject({
+    upgrade: true,
+    path: socket,
+    status: 410,
+    body: { error: 'not found', code: 'NOT_FOUND' },
+  });
+  const res = await publish(box);
+  assert.equal(res.code, 1);
+  assert.equal(
+    res.stderr,
+    'scserve: publishing: the serve hub answered 410: not found (NOT_FOUND)\n'
+  );
+  assert.deepEqual(box.host(), saved);
+});
+
+test('--list and --stop keep the saved host on a 404 without a host code', async () => {
+  const box = sandbox(hub);
+  const saved = await box.saveHost(hub);
+  hub.inject({ method: 'GET', path: /\/previews$/, status: 404, body: { error: 'not here' } });
+  const listed = await box.run(['--list']);
+  assert.equal(listed.code, 1);
+  assert.equal(listed.stderr, 'scserve: listing previews: the serve hub answered 404: not here\n');
+  assert.deepEqual(box.host(), saved);
+  const token = `${saved.hostId}-${'a'.repeat(32)}`;
+  hub.inject({ method: 'DELETE', path: /\/previews\//, status: 404, body: { code: 'NOT_FOUND' } });
+  const stopped = await box.run(['--stop', token]);
+  assert.equal(stopped.code, 1);
+  assert.equal(
+    stopped.stderr,
+    'scserve: stopping the preview: the serve hub answered 404: NOT_FOUND\n'
+  );
+  assert.deepEqual(box.host(), saved);
+});
+
 test('404 on a fresh host is not retried', async () => {
   const box = sandbox(hub);
   hub.inject({
