@@ -78,3 +78,25 @@ test('the release config and the workflow stay on the shared pipeline', () => {
   const release = JSON.parse(readFileSync(join(root, '.releaserc.json'), 'utf8'));
   assert.deepEqual(release.branches, ['main']);
 });
+
+test('slicc-kernel-without-embedder stays a kernel before /dev/embedder and Renovate leaves it there', () => {
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const spec = pkg.devDependencies['slicc-kernel-without-embedder'];
+  const [major, minor] = spec.replace('npm:@ai-ecoverse/slicc-kernel@', '').split('.').map(Number);
+  assert.ok(spec.startsWith('npm:@ai-ecoverse/slicc-kernel@'));
+  assert.ok(major < 1 || (major === 1 && minor < 153), `${spec} has /dev/embedder`);
+  const installed = JSON.parse(
+    readFileSync(
+      join(root, 'node_modules', 'slicc-kernel-without-embedder', 'package.json'),
+      'utf8'
+    )
+  );
+  assert.equal(`npm:${installed.name}@${installed.version}`, spec);
+  const renovate = JSON.parse(readFileSync(join(root, 'renovate.json'), 'utf8'));
+  assert.ok(
+    renovate.packageRules.some(
+      (rule) =>
+        rule.enabled === false && rule.matchDepNames?.includes('slicc-kernel-without-embedder')
+    )
+  );
+});

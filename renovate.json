@@ -1,4 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>ai-ecoverse/slicc-shared-web"]
+  "extends": ["github>ai-ecoverse/slicc-shared-web"],
+  "packageRules": [
+    {
+      "description": "slicc-kernel-without-embedder is the kernel before /dev/embedder, which seven.test.mjs needs to refuse the package: it stays below 1.153.0 and never moves with the kernel and pnpm group.",
+      "matchDepNames": ["slicc-kernel-without-embedder"],
+      "enabled": false
+    }
+  ]
 }
