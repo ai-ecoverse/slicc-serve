@@ -7,6 +7,7 @@ use url::Url;
 pub const MAX_HOPS: usize = 5;
 pub const BACKOFF: [u64; 3] = [1, 2, 5];
 pub const PREVIEW_NOT_FOUND: &str = "PREVIEW_NOT_FOUND";
+pub const HOST_LOST: [&str; 2] = ["HOST_NOT_FOUND", "HOST_GONE"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HubError {
@@ -58,7 +59,7 @@ impl HubError {
     pub fn recreates(&self) -> bool {
         match self {
             HubError::Refused { .. } => true,
-            HubError::Gone { code, .. } => code.as_deref() != Some(PREVIEW_NOT_FOUND),
+            HubError::Gone { code, .. } => code.as_deref().is_some_and(|c| HOST_LOST.contains(&c)),
             _ => false,
         }
     }
