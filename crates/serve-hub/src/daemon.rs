@@ -275,10 +275,15 @@ impl Daemon {
                 }
                 Some("truncate") => {
                     let token = request.get("previewToken").and_then(Value::as_str);
-                    let (cleared, rearmed) = self.bridge.truncate(token);
+                    let known = token.is_none_or(|t| self.bridge.known(t));
+                    let (cleared, rearmed) = if known {
+                        self.bridge.truncate(token)
+                    } else {
+                        (0, 0)
+                    };
                     line(
                         &mut stream,
-                        &json!({ "ok": true, "cleared": cleared, "rearmed": rearmed }),
+                        &json!({ "ok": true, "known": known, "cleared": cleared, "rearmed": rearmed }),
                     );
                 }
                 Some("stop") => {

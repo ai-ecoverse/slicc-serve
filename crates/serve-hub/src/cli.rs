@@ -177,6 +177,17 @@ fn relay_op(dirs: &Dirs, request: Value) -> Option<Value> {
     client::send(&relay, request).ok().map(|x| x.reply)
 }
 
+fn refuse_unknown(target: Option<&str>, reply: Option<&Value>, err: Out) -> Result<(), i32> {
+    if let (Some(target), Some(false)) = (
+        target,
+        reply.and_then(|r| r.get("known").and_then(Value::as_bool)),
+    ) {
+        let _ = writeln!(err, "{NAME}: no preview matches {target}");
+        return Err(Exit::Failure.code());
+    }
+    Ok(())
+}
+
 fn logs_cmd(
     dirs: &Dirs,
     target: Option<&str>,
@@ -190,14 +201,8 @@ fn logs_cmd(
         Err(code) => return code,
     };
     let reply = relay_op(dirs, json!({ "op": "logs", "previewToken": token }));
-    if let (Some(target), Some(false)) = (
-        target,
-        reply
-            .as_ref()
-            .and_then(|r| r.get("known").and_then(Value::as_bool)),
-    ) {
-        let _ = writeln!(err, "{NAME}: no preview matches {target}");
-        return Exit::Failure.code();
+    if let Err(code) = refuse_unknown(target, reply.as_ref(), err) {
+        return code;
     }
     let mut records: Vec<Value> = reply
         .and_then(|r| r.get("records").and_then(Value::as_array).cloned())
@@ -228,6 +233,9 @@ fn truncate_cmd(dirs: &Dirs, target: Option<&str>, json: bool, out: Out, err: Ou
         Err(code) => return code,
     };
     let reply = relay_op(dirs, json!({ "op": "truncate", "previewToken": token }));
+    if let Err(code) = refuse_unknown(target, reply.as_ref(), err) {
+        return code;
+    }
     let count = |k: &str| {
         reply
             .as_ref()

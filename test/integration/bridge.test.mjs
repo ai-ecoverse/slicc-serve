@@ -358,7 +358,7 @@ test('--quiet records the first visit without announcing it, and --max-tabs caps
   await proc.exited;
 });
 
-test("--logs keeps a stopped preview's records and refuses a preview the relay never bridged", async () => {
+test("--logs keeps a stopped preview's records, and --logs and --truncate refuse a preview the relay never bridged", async () => {
   const box = sandbox(hub);
   const { out, url } = await bridged(box);
   const plain = await box.run([box.site({ 'index.html': 'x' }, 'plain')]);
@@ -378,6 +378,19 @@ test("--logs keeps a stopped preview's records and refuses a preview the relay n
     code: 1,
     stdout: '',
     stderr: `scserve: no preview matches ${token}\n`,
+  });
+  const typo = `${out.previewToken.slice(0, -1)}${out.previewToken.endsWith('0') ? '1' : '0'}`;
+  for (const target of [token, typo]) {
+    assert.deepEqual(await box.run(['--truncate', target, '--json']), {
+      code: 1,
+      stdout: '',
+      stderr: `scserve: no preview matches ${target}\n`,
+    });
+  }
+  assert.equal(JSON.parse((await box.run(['--logs', '--json'])).stdout).length, 2);
+  assert.deepEqual(JSON.parse((await box.run(['--truncate', out.previewToken, '--json'])).stdout), {
+    cleared: 2,
+    rearmed: 0,
   });
 });
 
