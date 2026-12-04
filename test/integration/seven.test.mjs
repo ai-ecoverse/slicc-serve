@@ -74,8 +74,15 @@ const requests = {
   async handle(request) {
     page.calls.push({ kind: request.kind, options: request.options });
     if (page.fail) throw page.fail;
+    const token = request.options?.previewToken;
+    if (
+      (request.kind === 'serve.logs' || request.kind === 'serve.truncate') &&
+      token &&
+      !page.previews.has(token) &&
+      !page.records.some((r) => r.previewToken === token)
+    )
+      throw refusal('NotFoundError', `seven holds no preview ${token}`);
     if (request.kind === 'serve.logs') {
-      const token = request.options.previewToken;
       return page.records
         .filter((r) => !token || r.previewToken === token)
         .map((r) => `${JSON.stringify(r)}\n`)
@@ -582,6 +589,14 @@ describe('serve --bridge in seven', { skip }, () => {
       stderr: '',
     });
     assert.equal((await run(['serve', '--logs'])).stdout.startsWith('no lifecycle records'), true);
+    const unknown = `${preview.token.slice(0, -1)}${preview.token.endsWith('0') ? '1' : '0'}`;
+    for (const flag of ['--logs', '--truncate']) {
+      assert.deepEqual(await run(['serve', flag, unknown]), {
+        status: 1,
+        stdout: '',
+        stderr: `serve: seven holds no preview ${unknown}\n`,
+      });
+    }
     preview.end('stopped in seven');
     const res = await running;
     assert.equal(res.status, 0, res.stderr);
