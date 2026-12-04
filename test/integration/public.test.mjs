@@ -549,6 +549,8 @@ test('--stop keeps the record of a preview whose DELETE the hub fails', async ()
   const res = await box.run(['--json', box.site()]);
   assert.equal(res.code, 0, res.stderr);
   const record = JSON.parse(res.stdout);
+  const before = JSON.parse((await box.run(['--list', '--json'])).stdout);
+  assert.ok(before[0].root);
   hub.inject({
     method: 'DELETE',
     path: `/api/serve/host/${record.hostId}/previews/${record.previewToken}`,
@@ -564,7 +566,7 @@ test('--stop keeps the record of a preview whose DELETE the hub fails', async ()
   );
   assert.ok(previewOf(record.url));
   const listed = await box.run(['--list', '--json']);
-  assert.equal(JSON.parse(listed.stdout)[0].root, record.root);
+  assert.deepEqual(JSON.parse(listed.stdout), before);
   const stopped = await box.run(['--stop', String(record.port)]);
   assert.equal(stopped.code, 0, stopped.stderr);
   assert.equal(stopped.stdout, `stopped ${record.previewToken}\n`);
