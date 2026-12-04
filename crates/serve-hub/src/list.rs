@@ -176,18 +176,26 @@ pub fn stop(ctx: &Context, target: &str) -> Result<Stopped, Failure> {
         Some(&host.secret),
         Payload::None,
     );
-    for r in ctx.records.all() {
-        if r.preview_token.as_deref() == Some(token.as_str()) {
-            ctx.records.remove(&r.id);
+    let forget = || {
+        for r in ctx.records.all() {
+            if r.preview_token.as_deref() == Some(token.as_str()) {
+                ctx.records.remove(&r.id);
+            }
         }
-    }
+    };
     match answer {
-        Ok(_) => Ok(Stopped::Token(token)),
+        Ok(_) => {
+            forget();
+            Ok(Stopped::Token(token))
+        }
         Err(HubError::Gone {
             code: Some(code), ..
-        }) if code == PREVIEW_NOT_FOUND => Err(Failure::plain(format!(
-            "{NAME}: the serve hub has no preview {token} (already stopped or expired)"
-        ))),
+        }) if code == PREVIEW_NOT_FOUND => {
+            forget();
+            Err(Failure::plain(format!(
+                "{NAME}: the serve hub has no preview {token} (already stopped or expired)"
+            )))
+        }
         Err(e) => {
             if e.recreates() {
                 ctx.store.forget(&host.host_id);

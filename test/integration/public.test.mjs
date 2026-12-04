@@ -543,3 +543,29 @@ test('a --port upload that trickles for longer than the origin read timeout stil
   });
   assert.deepEqual(answer, { status: 200, body: 'got 60' });
 });
+
+test('--stop keeps the record of a preview whose DELETE the hub fails', async () => {
+  const box = sandbox(hub);
+  const res = await box.run(['--json', box.site()]);
+  assert.equal(res.code, 0, res.stderr);
+  const record = JSON.parse(res.stdout);
+  hub.inject({
+    method: 'DELETE',
+    path: `/api/serve/host/${record.hostId}/previews/${record.previewToken}`,
+    status: 500,
+    body: { error: 'boom' },
+    times: 4,
+  });
+  const failed = await box.run(['--stop', String(record.port)]);
+  assert.equal(failed.code, 1);
+  assert.match(
+    failed.stderr,
+    /^scserve: stopping the preview: the serve hub answered 500 4 times: boom\n$/
+  );
+  assert.ok(previewOf(record.url));
+  const listed = await box.run(['--list', '--json']);
+  assert.equal(JSON.parse(listed.stdout)[0].root, record.root);
+  const stopped = await box.run(['--stop', String(record.port)]);
+  assert.equal(stopped.code, 0, stopped.stderr);
+  assert.equal(stopped.stdout, `stopped ${record.previewToken}\n`);
+});
