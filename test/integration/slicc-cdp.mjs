@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { root } from './helpers.mjs';
 
@@ -14,25 +22,35 @@ const arch = { x64: 'amd64', arm64: 'arm64' }[process.arch];
 const exe = process.platform === 'win32' ? '.exe' : '';
 const cache = join(root, 'node_modules', '.cache');
 
-export async function tool(name) {
-  const asset = `${name}-${platform}-${arch}${exe}`;
-  const dir = join(cache, `slicc-cdp-${SLICC_CDP}`);
+export const assetName = (name) => `${name}-${platform}-${arch}${exe}`;
+
+export async function tool(
+  name,
+  { release = RELEASE, dir = join(cache, `slicc-cdp-${SLICC_CDP}`) } = {}
+) {
+  const asset = assetName(name);
   const file = join(dir, asset);
   if (existsSync(file)) return file;
   mkdirSync(dir, { recursive: true });
-  const sums = await (await fetch(`${RELEASE}/SHA256SUMS`)).text();
+  const sums = await (await fetch(`${release}/SHA256SUMS`)).text();
   const want = sums
     .split('\n')
     .map((l) => l.trim().split(/\s+/))
     .find(([, n]) => n === asset)?.[0];
   assert.ok(want, `${asset} is not in slicc-cdp ${SLICC_CDP}'s SHA256SUMS`);
-  const res = await fetch(`${RELEASE}/${asset}`);
+  const res = await fetch(`${release}/${asset}`);
   assert.equal(res.status, 200, `downloading ${asset}`);
   const bytes = Buffer.from(await res.arrayBuffer());
   assert.equal(createHash('sha256').update(bytes).digest('hex'), want, `${asset} checksum`);
-  writeFileSync(`${file}.part`, bytes);
-  chmodSync(`${file}.part`, 0o755);
-  renameSync(`${file}.part`, file);
+  const part = `${file}.${process.pid}.${randomUUID()}.part`;
+  try {
+    writeFileSync(part, bytes, { flag: 'wx', mode: 0o755 });
+    chmodSync(part, 0o755);
+    renameSync(part, file);
+  } catch (e) {
+    rmSync(part, { force: true });
+    if (!existsSync(file)) throw e;
+  }
   return file;
 }
 
