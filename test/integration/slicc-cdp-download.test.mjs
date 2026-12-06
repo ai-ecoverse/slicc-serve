@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { root } from './helpers.mjs';
-import { assetName } from './slicc-cdp.mjs';
+import { assetName, tool } from './slicc-cdp.mjs';
 
 const RUNS = 8;
 
@@ -66,3 +66,71 @@ test('concurrent downloads into an empty cache each write their own file and lea
     rmSync(join(dir, '..'), { recursive: true, force: true });
   }
 });
+
+function flaky(bytes, answers) {
+  const asset = assetName('playwright-cli');
+  const sums = `${createHash('sha256').update(bytes).digest('hex')}  ${asset}\n`;
+  const hits = [];
+  const server = createServer((req, res) => {
+    if (req.url === '/SHA256SUMS') return res.end(sums);
+    if (req.url !== `/${asset}`) return res.writeHead(404).end();
+    const answer = answers[hits.length] ?? 'whole';
+    hits.push(answer);
+    if (answer === 'headers') return;
+    res.writeHead(200, { 'content-length': bytes.length });
+    if (answer === 'body') return res.write(bytes.subarray(0, bytes.length / 2));
+    res.end(bytes);
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () =>
+      resolve({ url: `http://127.0.0.1:${server.address().port}`, asset, server, hits })
+    );
+  });
+}
+
+async function stalled(t, answers, check) {
+  const bytes = randomBytes(4 * 1024 * 1024);
+  const { url, asset, server, hits } = await flaky(bytes, answers);
+  const dir = join(mkdtempSync(join(tmpdir(), 'scserve-cdp-')), 'cache');
+  t.signal.addEventListener('abort', () => server.closeAllConnections());
+  try {
+    await check({ url, asset, dir, hits, bytes });
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    rmSync(join(dir, '..'), { recursive: true, force: true });
+  }
+}
+
+test(
+  'a download that stalls before its headers or in its body times out on every attempt and leaves no file (#98)',
+  { timeout: 30_000 },
+  (t) =>
+    stalled(t, ['headers', 'body'], async ({ url, asset, dir, hits }) => {
+      await assert.rejects(
+        tool('playwright-cli', { release: url, dir, timeout: 1_000, attempts: 2 }),
+        {
+          message: `could not download ${url}/${asset}: attempt 1/2 timed out after 1000 ms; attempt 2/2 timed out after 1000 ms`,
+        }
+      );
+      assert.deepEqual(hits, ['headers', 'body']);
+      assert.deepEqual(readdirSync(dir), []);
+    })
+);
+
+test(
+  'a download retries after a stalled body and installs the tool (#98)',
+  { timeout: 30_000 },
+  (t) =>
+    stalled(t, ['body'], async ({ url, asset, dir, hits, bytes }) => {
+      assert.equal(
+        await tool('playwright-cli', { release: url, dir, timeout: 1_000, attempts: 2 }),
+        join(dir, asset)
+      );
+      assert.deepEqual(hits, ['body', 'whole']);
+      assert.deepEqual(readdirSync(dir), [asset]);
+      assert.ok(readFileSync(join(dir, asset)).equals(bytes));
+      if (process.platform !== 'win32')
+        assert.equal(statSync(join(dir, asset)).mode & 0o777, 0o755);
+    })
+);
