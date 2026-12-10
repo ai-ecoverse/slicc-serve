@@ -49,7 +49,7 @@
     "@ai-ecoverse/slicc-shared-web": "3.11.2",
     "@ai-ecoverse/wasm-bash": "5.3.0-23",
     "@ai-ecoverse/wasm-coreutils": "9.12.0-18",
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "esbuild": "0.28.2",
     "html2canvas-pro": "2.6.6",
     "jsdom": "31.0.1",
