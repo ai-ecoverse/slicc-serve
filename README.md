@@ -1,5 +1,7 @@
 # slicc-serve
 
+![Sliccy, a felt ice-cream cone, tosses up a yellow folder for a tennis serve](https://raw.githubusercontent.com/ai-ecoverse/slicc-serve/main/docs/hero.webp)
+
 `scserve` puts a directory, or a server that already runs on this machine, on the web at a public URL on `sliccy.now`. `scserve ./dist` prints `https://<label>.sliccy.now/` and returns; anyone with the URL sees the files, fetched from this machine on demand while it is online. `scserve --port 5173` does the same for vite, `python -m http.server` or any other local server. `scserve --ttl 7d ./dist` uploads an immutable snapshot that stays up while this machine is off.
 
 It exists so that a person or an agent can show work in progress to anyone with a link, with nothing to deploy, configure or sign up for. The URL is the capability: whoever holds it sees the preview, and nobody else can find it. The previews go through the SLICC serve hub, which [sliccy-ai](https://github.com/ai-ecoverse/sliccy-ai#previews-on-sliccynow-the-serve-hub) runs. In SLICC the same program is `serve` and `scserve`, and seven's page publishes for it ([In SLICC](#in-slicc)).
