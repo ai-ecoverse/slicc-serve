@@ -51,7 +51,7 @@
     "@ai-ecoverse/wasm-coreutils": "9.13.0-1",
     "@biomejs/biome": "2.6.12",
     "esbuild": "0.28.2",
-    "html2canvas-pro": "2.6.9",
+    "html2canvas-pro": "2.7.0",
     "jsdom": "31.3.0",
     "lefthook": "2.3.3",
     "semantic-release": "26.0.2",
